@@ -62,32 +62,34 @@ local ENHANCING_SONGS = {
     { name = "Valor Minuet IV",   unit = 'Attack',     base = 31,  sreq = 300, cap = 112,  mult = 11,  div = 3.3, merit = 'minuet'   },
     { name = "Sword Madrigal",    unit = 'Accuracy',   base = 5,   sreq = 85,  cap = 45,   mult = 4.5, div = 18,  merit = 'madrigal' },
     { name = "Blade Madrigal",    unit = 'Accuracy',   base = 9,   sreq = 130, cap = 60,   mult = 6,   div = 18,  merit = 'madrigal' },
-    { name = "Advancing March",   unit = 'Haste %',    base = 3.5, sreq = 200, cap = 9.4,  mult = 1.1, div = 7,   merit = 'none'     },
-    { name = "Victory March",     unit = 'Haste %',    base = 4.3, sreq = 300, cap = 12.5, mult = 1.6, div = 7,   merit = 'none'     },
+    { name = "Advancing March",   unit = 'Haste %',    base = 35,  sreq = 200, cap = 108,  mult = 11,  div = 7,   merit = 'none', is_march = true },
+    { name = "Victory March",     unit = 'Haste %',    base = 43,  sreq = 300, cap = 163,  mult = 16,  div = 7,   merit = 'none', is_march = true },
     { name = "Knight's Minne",    unit = 'Defense',    base = 8,   sreq = 0,   cap = 30,   mult = 3,   div = 10,  merit = 'minne'    },
     { name = "Knight's Minne II", unit = 'Defense',    base = 12,  sreq = 0,   cap = 69,   mult = 7,   div = 10,  merit = 'minne'    },
     { name = "Knight's Minne III",unit = 'Defense',    base = 18,  sreq = 0,   cap = 108,  mult = 11,  div = 10,  merit = 'minne'    },
     { name = "Knight's Minne IV", unit = 'Defense',    base = 30,  sreq = 0,   cap = 164,  mult = 16,  div = 10,  merit = 'minne'    },
     { name = "Sheepfoe Mambo",    unit = 'Evasion',    base = 5,   sreq = 85,  cap = 48,   mult = 5,   div = 18,  merit = 'none'     },
-    { name = "Dragonfoe Mambo",   unit = 'Evasion',    base = 9,   sreq = 130, cap = 60,   mult = 6,   div = 18,  merit = 'none'     },
+    { name = "Dragonfoe Mambo",   unit = 'Evasion',    base = 9,   sreq = 130, cap = 48,   mult = 7,   div = 18,  merit = 'none'     },
     { name = "Hunter's Prelude",  unit = 'Ranged Acc', base = 10,  sreq = 85,  cap = 45,   mult = 4.5, div = 18,  merit = 'none'     },
     { name = "Archer's Prelude",  unit = 'Ranged Acc', base = 20,  sreq = 130, cap = 60,   mult = 6,   div = 18,  merit = 'none'     },
-    { name = "Army's Paeon",      unit = 'HP/tick',    base = 1,   sreq = 0,   cap = 1,    mult = 1,   div = 0,   merit = 'none'     },
+    { name = "Army's Paeon",      unit = 'HP/tick',    base = 1,   sreq = 100, cap = 2,    mult = 1,   div = 0,   merit = 'none'     },
     { name = "Army's Paeon II",   unit = 'HP/tick',    base = 2,   sreq = 150, cap = 3,    mult = 1,   div = 0,   merit = 'none'     },
     { name = "Army's Paeon III",  unit = 'HP/tick',    base = 3,   sreq = 200, cap = 4,    mult = 1,   div = 0,   merit = 'none'     },
     { name = "Army's Paeon IV",   unit = 'HP/tick',    base = 4,   sreq = 250, cap = 5,    mult = 1,   div = 0,   merit = 'none'     },
     { name = "Army's Paeon V",    unit = 'HP/tick',    base = 5,   sreq = 350, cap = 7,    mult = 1,   div = 0,   merit = 'none'     }
 };
 
+
 local DEBUFF_SONGS = {
     { id = 'elegy2',   name = 'Carnage Elegy (Slow -50%)',    dur = 180 },
     { id = 'elegy1',   name = 'Battlefield Elegy (Slow -25%)',dur = 120 },
     { id = 'lullaby2', name = 'Horde Lullaby (AoE Sleep)',    dur = 30  },
     { id = 'lullaby1', name = 'Foe Lullaby (Single Sleep)',   dur = 30  },
-    { id = 'requiem6', name = 'Foe Requiem VI (DoT 12/tick)', dur = 112 },
+    { id = 'requiem6', name = 'Foe Requiem VI (DoT 6/tick)',  dur = 144 },
     { id = 'finale',   name = 'Magic Finale (Dispel)',        dur = 0   },
     { id = 'threnody', name = 'Elemental Threnody (-Res)',    dur = 60  }
 };
+
 
 local function round1(num)
     return math.floor(num * 10 + 0.5) / 10;
@@ -124,8 +126,14 @@ local function calc_song_potency(song_idx, inst_idx, inst_bonus, merit_lv)
     local total_skill = sing + inst_skill;
 
     local skill_pot = song.base;
-    if song.div > 0 and total_skill > song.sreq then
-        skill_pot = song.base + math.floor((total_skill - song.sreq) / song.div);
+    if total_skill > song.sreq then
+        if song.div == 0 then
+            if song.sreq > 0 then
+                skill_pot = song.base + 1;
+            end
+        else
+            skill_pot = math.floor(song.base + (total_skill - song.sreq) / song.div);
+        end
     end
     local is_capped = skill_pot >= song.cap;
     if skill_pot > song.cap then
@@ -133,7 +141,8 @@ local function calc_song_potency(song_idx, inst_idx, inst_bonus, merit_lv)
     end
 
     local eff_bonus = (inst_idx == 3) and 0 or inst_bonus;
-    local inst_added = eff_bonus * song.mult;
+    local total_pot = math.floor(skill_pot + eff_bonus * song.mult);
+    local inst_added = total_pot - skill_pot;
 
     local merit_added = 0;
     if song.merit == 'minuet' or song.merit == 'madrigal' then
@@ -141,32 +150,45 @@ local function calc_song_potency(song_idx, inst_idx, inst_bonus, merit_lv)
     elseif song.merit == 'minne' then
         merit_added = merit_lv * 2;
     end
+    total_pot = math.floor(total_pot + merit_added);
 
-    local total_pot = skill_pot + inst_added + merit_added;
     if ui.soul_voice[1] then
-        total_pot = total_pot * 2;
+        total_pot = math.floor(total_pot * 2);
     end
-    total_pot = round1(total_pot);
 
-    local dur_mult = 1 + (ui.dur_gear[1] / 100) + (eff_bonus * 0.10);
-    if ui.troubadour[1] then
-        dur_mult = dur_mult * 2;
+    -- Convert March internal 1024-scale power to true Haste %
+    local disp_total = total_pot;
+    local disp_skill = skill_pot;
+    local disp_cap   = song.cap;
+    local disp_added = inst_added + merit_added;
+    if song.is_march then
+        disp_total = round1((total_pot / 1024) * 100);
+        disp_skill = round1((skill_pot / 1024) * 100);
+        disp_cap   = round1((song.cap / 1024) * 100);
+        disp_added = round1((disp_added / 1024) * 100);
     end
-    local final_sec = math.floor(120 * dur_mult + 0.5);
+
+    local dur_mult = 1 + (eff_bonus * 0.10) + (ui.dur_gear[1] / 100);
+    local final_sec = math.floor(120 * dur_mult);
+    if ui.troubadour[1] then
+        final_sec = math.floor(final_sec * 2);
+    end
     local skill_cap_req = (song.div > 0) and math.ceil(song.sreq + (song.cap - song.base) * song.div) or song.sreq;
 
     return {
         song = song,
-        total_pot = total_pot,
+        total_pot = disp_total,
         is_capped = is_capped,
         total_skill = total_skill,
         skill_cap_req = skill_cap_req,
-        skill_pot = skill_pot,
-        inst_added = inst_added,
-        merit_added = merit_added,
+        skill_pot = disp_skill,
+        cap_pot = disp_cap,
+        inst_added = disp_added,
+        merit_added = 0,
         dur_text = format_duration(final_sec)
     };
 end
+
 
 local function draw_song_combo(label, current_idx)
     local preview = ENHANCING_SONGS[current_idx].name;
@@ -231,32 +253,36 @@ local function draw_tab_single()
 end
 
 local function draw_tab_dual()
-    imgui.Text('Song 1:');
+    imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, 'Song 1 Setup:');
     imgui.PushItemWidth(200);
-    ui.d1_song_idx = draw_song_combo('Song 1##d1', ui.d1_song_idx);
+    ui.d1_song_idx = draw_song_combo('Song 1##d1s', ui.d1_song_idx);
     imgui.SameLine();
-    ui.d1_inst_idx = draw_inst_combo('Inst 1##d1', ui.d1_inst_idx);
+    ui.d1_inst_idx = draw_inst_combo('Inst 1##d1i', ui.d1_inst_idx);
     imgui.PopItemWidth();
-    imgui.PushItemWidth(100);
-    imgui.InputInt('Bonus (+X)##d1', ui.d1_bonus);
+
+    imgui.PushItemWidth(110);
+    imgui.InputInt('Inst +X##d1b', ui.d1_bonus);
     imgui.SameLine();
-    imgui.InputInt('G1 Merit##d1', ui.d1_merit);
+    imgui.InputInt('G1 Merit##d1m', ui.d1_merit);
     imgui.PopItemWidth();
 
     ui.d1_bonus[1] = math.max(0, math.min(4, ui.d1_bonus[1]));
     ui.d1_merit[1] = math.max(0, math.min(5, ui.d1_merit[1]));
 
+    imgui.Spacing();
     imgui.Separator();
-    imgui.Text('Song 2:');
+
+    imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, 'Song 2 Setup:');
     imgui.PushItemWidth(200);
-    ui.d2_song_idx = draw_song_combo('Song 2##d2', ui.d2_song_idx);
+    ui.d2_song_idx = draw_song_combo('Song 2##d2s', ui.d2_song_idx);
     imgui.SameLine();
-    ui.d2_inst_idx = draw_inst_combo('Inst 2##d2', ui.d2_inst_idx);
+    ui.d2_inst_idx = draw_inst_combo('Inst 2##d2i', ui.d2_inst_idx);
     imgui.PopItemWidth();
-    imgui.PushItemWidth(100);
-    imgui.InputInt('Bonus (+X)##d2', ui.d2_bonus);
+
+    imgui.PushItemWidth(110);
+    imgui.InputInt('Inst +X##d2b', ui.d2_bonus);
     imgui.SameLine();
-    imgui.InputInt('G1 Merit##d2', ui.d2_merit);
+    imgui.InputInt('G1 Merit##d2m', ui.d2_merit);
     imgui.PopItemWidth();
 
     ui.d2_bonus[1] = math.max(0, math.min(4, ui.d2_bonus[1]));
@@ -267,18 +293,23 @@ local function draw_tab_dual()
 
     imgui.Spacing();
     imgui.Separator();
-    imgui.TextColored({ 0.29, 0.87, 0.50, 1.0 }, 'Combined Active Party Buffs');
-    imgui.Text(string.format('Song 1 (%s): +%s %s (%s)', r1.song.name, tostring(r1.total_pot), r1.song.unit, r1.dur_text));
-    imgui.Text(string.format('Song 2 (%s): +%s %s (%s)', r2.song.name, tostring(r2.total_pot), r2.song.unit, r2.dur_text));
+    imgui.TextColored({ 0.29, 0.87, 0.50, 1.0 }, 'Active Party Buffs Breakdown:');
+    imgui.Text(string.format('  1) %s: +%s %s  [%s]', r1.song.name, tostring(r1.total_pot), r1.song.unit, r1.dur_text));
+    imgui.Text(string.format('  2) %s: +%s %s  [%s]', r2.song.name, tostring(r2.total_pot), r2.song.unit, r2.dur_text));
 
+    imgui.Spacing();
+    imgui.Separator();
+    imgui.TextColored({ 0.98, 0.80, 0.08, 1.0 }, 'Combined Totals:');
     if r1.song.unit == r2.song.unit then
-        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('Combined %s: +%s %s', r1.song.unit, tostring(round1(r1.total_pot + r2.total_pot)), r1.song.unit));
+        local total_val = round1(r1.total_pot + r2.total_pot);
+        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('  Total %s: +%s %s', r1.song.unit, tostring(total_val), r1.song.unit));
     else
-        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('Combined %s: +%s %s', r1.song.unit, tostring(r1.total_pot), r1.song.unit));
-        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('Combined %s: +%s %s', r2.song.unit, tostring(r2.total_pot), r2.song.unit));
+        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('  Total %s: +%s %s', r1.song.unit, tostring(r1.total_pot), r1.song.unit));
+        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('  Total %s: +%s %s', r2.song.unit, tostring(r2.total_pot), r2.song.unit));
     end
     imgui.Separator();
 end
+
 
 local function draw_tab_debuff()
     imgui.PushItemWidth(240);
@@ -313,9 +344,11 @@ local function draw_tab_debuff()
     local total_chr  = ui.base_chr[1] + ui.plus_chr[1];
     local d_chr      = total_chr - ui.mob_chr[1];
     local chr_macc   = (d_chr > 0) and math.floor(d_chr * 0.5) or d_chr;
-    local eff_macc   = comb_skill + ui.macc_gear[1] + chr_macc + (bonus * 5) + (ui.troubadour[1] and 25 or 0);
 
-    -- Scale target Magic Evasion based on Mob Level (1-99)
+    -- Finale gets +175 innate MAcc + 5*bonus per enfeebling_song.lua
+    local finale_macc = (d_song.id == 'finale') and (175 + bonus * 5) or 0;
+    local eff_macc    = comb_skill + ui.macc_gear[1] + chr_macc + finale_macc + (ui.troubadour[1] and 25 or 0);
+
     local lvl = ui.mob_lvl[1];
     local mob_meva = 0;
     if lvl <= 50 then
@@ -331,30 +364,36 @@ local function draw_tab_debuff()
     local hit_rate = math.min(95, math.max(5, math.floor(raw_rate + 0.5)));
 
     local effect_str = '';
-    local base_dur = d_song.dur;
     if d_song.id == 'elegy2' then
-        effect_str = string.format('Slow -%d%%', 50 + bonus * 5);
+        local slow = 50 + (math.floor(bonus * 25.6) * 100 / 1024);
+        if ui.soul_voice[1] then slow = math.min(100, slow * 2); end
+        effect_str = string.format('Slow -%.1f%%', slow);
     elseif d_song.id == 'elegy1' then
-        effect_str = string.format('Slow -%d%%', 25 + bonus * 5);
+        local slow = 25 + (math.floor(bonus * 25.6) * 100 / 1024);
+        if ui.soul_voice[1] then slow = math.min(50, slow * 2); end
+        effect_str = string.format('Slow -%.1f%%', slow);
     elseif d_song.id == 'lullaby2' then
         effect_str = 'AoE Sleep';
-        base_dur = 30 + bonus * 3;
     elseif d_song.id == 'lullaby1' then
         effect_str = 'Single Target Sleep';
-        base_dur = 30 + bonus * 3;
     elseif d_song.id == 'requiem6' then
-        effect_str = string.format('DoT %d HP/tick', 12 + bonus * 2);
+        local dot = 6 + math.max(0, bonus - 1);
+        if ui.soul_voice[1] then dot = dot * 2; end
+        effect_str = string.format('DoT %d HP/tick', dot);
     elseif d_song.id == 'finale' then
-        effect_str = 'Removes 1 Beneficial Effect';
+        effect_str = 'Removes 1 Beneficial Effect (+175 MAcc)';
     elseif d_song.id == 'threnody' then
-        effect_str = string.format('-%d Elemental Res', 50 + bonus * 10);
+        local res = 50 + bonus * 5;
+        if ui.soul_voice[1] then res = math.min(95, res * 2); end
+        effect_str = string.format('-%d Elemental Res', res);
     end
 
     local final_dur = 0;
-    if base_dur > 0 then
-        local mult = 1 + (ui.dur_gear[1] / 100) + (bonus * 0.10);
-        if ui.troubadour[1] then mult = mult * 2; end
-        final_dur = math.floor(base_dur * mult + 0.5);
+    if d_song.dur > 0 then
+        final_dur = math.floor(d_song.dur * (1 + (bonus / 10) + (ui.dur_gear[1] / 100)));
+        if ui.troubadour[1] then
+            final_dur = math.floor(final_dur * 2);
+        end
     end
 
     imgui.Spacing();
@@ -366,6 +405,7 @@ local function draw_tab_debuff()
     imgui.Text(string.format('Est. Land Rate (vs Lv.%d): ~%d%%', lvl, hit_rate));
     imgui.Separator();
 end
+
 
 
 local function draw_tab_ref()
