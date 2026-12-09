@@ -1,0 +1,1 @@
+A simple addon that allows you to input stats to calculate your song boosts, durations, and magical accuracy. Made for Phoenix XI. Use /brdcalc command to open and close the window. There is also an HTML file option to run the same addon within your browser.
