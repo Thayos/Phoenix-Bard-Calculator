@@ -1,6 +1,6 @@
 addon.name      = 'brdcalc';
 addon.author    = 'thayos';
-addon.version   = '1.1.0';
+addon.version   = '1.0.2';
 addon.desc      = 'Pre-WotG 75-Cap Bard Song Potency, Duration & Debuff Calculator';
 addon.link      = 'https://github.com/Thayos/Phoenix-Bard-Calculator/tree/main';
 
@@ -10,7 +10,6 @@ local imgui = require('imgui');
 local ui = {
     is_open = { true },
     active_tab = 1,
-    theme = 1, -- 1 = PhoenixTracker, 2 = Classic
 
     sing_skill   = { 291 },
     wind_skill   = { 291 },
@@ -47,11 +46,11 @@ local ui = {
 local INST_TYPES = { 'Wind Instrument', 'String Instrument', 'None (Voice Only)' };
 
 local GEAR_PRESETS = {
-    { label = 'Naked 75',    sing = 276, wind = 276, str = 276, chr = 0,  inst = 1, bonus = 0, macc = 0  },
-    { label = '+2 Wind',     sing = 291, wind = 291, str = 276, chr = 25, inst = 1, bonus = 2, macc = 10 },
-    { label = '+2 Harp',     sing = 291, wind = 276, str = 291, chr = 20, inst = 2, bonus = 2, macc = 10 },
-    { label = 'Gjallarhorn', sing = 301, wind = 301, str = 276, chr = 35, inst = 1, bonus = 2, macc = 25 },
-    { label = 'Max +CHR',    sing = 296, wind = 296, str = 286, chr = 65, inst = 1, bonus = 2, macc = 35 }
+    { label = 'Lv.75 Naked (276)',   sing = 276, wind = 276, str = 276, chr = 0,  inst = 1, bonus = 0, macc = 0  },
+    { label = 'Standard +2 Wind',    sing = 291, wind = 291, str = 276, chr = 25, inst = 1, bonus = 2, macc = 10 },
+    { label = 'String / Harp (+2)',  sing = 291, wind = 276, str = 291, chr = 20, inst = 2, bonus = 2, macc = 10 },
+    { label = 'Gjallarhorn (+2)',    sing = 301, wind = 301, str = 276, chr = 35, inst = 1, bonus = 2, macc = 25 },
+    { label = 'Max +CHR / Debuff',   sing = 296, wind = 296, str = 286, chr = 65, inst = 1, bonus = 2, macc = 35 }
 };
 
 local ENHANCING_SONGS = {
@@ -89,79 +88,6 @@ local DEBUFF_SONGS = {
     { id = 'finale',   name = 'Magic Finale (Dispel)',        dur = 0   },
     { id = 'threnody', name = 'Elemental Threnody (-Res)',    dur = 60  }
 };
-
-
-local function push_theme()
-    if ui.theme ~= 1 then
-        return;
-    end
-    imgui.PushStyleVar(ImGuiStyleVar_WindowRounding, 6.0);
-    imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0);
-    imgui.PushStyleVar(ImGuiStyleVar_GrabRounding, 5.0);
-    imgui.PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0);
-    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { 12, 12 });
-    imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, { 8, 7 });
-
-    imgui.PushStyleColor(ImGuiCol_WindowBg,       { 0.10, 0.09, 0.10, 0.96 });
-    imgui.PushStyleColor(ImGuiCol_TitleBg,        { 0.14, 0.12, 0.13, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_TitleBgActive,  { 0.16, 0.14, 0.15, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_Border,         { 0.25, 0.22, 0.24, 0.80 });
-    imgui.PushStyleColor(ImGuiCol_FrameBg,        { 0.15, 0.14, 0.15, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_FrameBgHovered, { 0.22, 0.20, 0.21, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_FrameBgActive,  { 0.28, 0.24, 0.26, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_Button,         { 0.16, 0.15, 0.16, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_ButtonHovered,  { 0.24, 0.21, 0.22, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_ButtonActive,   { 0.78, 0.34, 0.34, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_Header,         { 0.16, 0.14, 0.15, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_HeaderHovered,  { 0.22, 0.19, 0.20, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_HeaderActive,   { 0.26, 0.22, 0.24, 1.00 });
-    imgui.PushStyleColor(ImGuiCol_Separator,      { 0.24, 0.21, 0.23, 0.80 });
-end
-
-local function pop_theme()
-    if ui.theme ~= 1 then
-        return;
-    end
-    imgui.PopStyleColor(14);
-    imgui.PopStyleVar(6);
-end
-
-local function get_accent_colors()
-    if ui.theme == 1 then
-        return { 0.78, 0.34, 0.34, 1.00 }, { 0.84, 0.40, 0.40, 1.00 }, { 1.00, 1.00, 1.00, 1.00 };
-    else
-        return { 0.22, 0.74, 0.97, 1.00 }, { 0.30, 0.80, 1.00, 1.00 }, { 0.05, 0.08, 0.12, 1.00 };
-    end
-end
-
-local function draw_toggle_pill(label, state_tbl, width)
-    local btn_col, hov_col, txt_col = get_accent_colors();
-    if state_tbl[1] then
-        imgui.PushStyleColor(ImGuiCol_Button, btn_col);
-        imgui.PushStyleColor(ImGuiCol_ButtonHovered, hov_col);
-        imgui.PushStyleColor(ImGuiCol_Text, txt_col);
-        if imgui.Button(label, { width, 26 }) then
-            state_tbl[1] = false;
-        end
-        imgui.PopStyleColor(3);
-    else
-        if imgui.Button(label, { width, 26 }) then
-            state_tbl[1] = true;
-        end
-    end
-end
-
-local function draw_kv_row(label, value, val_color)
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, label);
-    local text_w = imgui.CalcTextSize(value);
-    local avail_w = imgui.GetContentRegionAvail();
-    imgui.SameLine(imgui.GetCursorPosX() + avail_w - text_w);
-    if val_color then
-        imgui.TextColored(val_color, value);
-    else
-        imgui.Text(value);
-    end
-end
 
 local function round1(num)
     return math.floor(num * 10 + 0.5) / 10;
@@ -276,22 +202,16 @@ local function draw_inst_combo(label, current_idx)
     return current_idx;
 end
 
-
-local function draw_tab_single(avail_w)
-    local btn_col = get_accent_colors();
-    imgui.PushItemWidth(avail_w);
-    ui.s1_song_idx = draw_song_combo('##s1song', ui.s1_song_idx);
-    ui.s1_inst_idx = draw_inst_combo('##s1inst', ui.s1_inst_idx);
+local function draw_tab_single()
+    imgui.PushItemWidth(220);
+    ui.s1_song_idx = draw_song_combo('Enhancing Song##s1', ui.s1_song_idx);
+    ui.s1_inst_idx = draw_inst_combo('Instrument Type##s1', ui.s1_inst_idx);
     imgui.PopItemWidth();
 
-    local half_w = (avail_w - 8) / 2;
-    imgui.PushItemWidth(half_w);
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'Instrument +X');
-    imgui.SameLine(12 + half_w + 8);
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'G1 Merit (0-5)');
-    imgui.InputInt('##s1b', ui.s1_bonus, 1, 1);
+    imgui.PushItemWidth(110);
+    imgui.InputInt('Instrument Bonus (+X)##s1', ui.s1_bonus);
     imgui.SameLine();
-    imgui.InputInt('##s1m', ui.s1_merit, 1, 1);
+    imgui.InputInt('G1 Song Merit (0-5)##s1', ui.s1_merit);
     imgui.PopItemWidth();
 
     ui.s1_bonus[1] = math.max(0, math.min(4, ui.s1_bonus[1]));
@@ -300,46 +220,43 @@ local function draw_tab_single(avail_w)
     local res = calc_song_potency(ui.s1_song_idx, ui.s1_inst_idx, ui.s1_bonus[1], ui.s1_merit[1]);
     imgui.Spacing();
     imgui.Separator();
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'POTENCY OUTPUT');
-    imgui.TextColored({ 0.29, 0.87, 0.50, 1.00 }, string.format('+%s %s', tostring(res.total_pot), res.song.unit));
-
-    local cap_txt = res.is_capped and 'SKILL CAPPED' or 'UNCAPPED';
-    local cw = imgui.CalcTextSize(cap_txt);
-    imgui.SameLine(imgui.GetCursorPosX() + imgui.GetContentRegionAvail() - cw);
-    imgui.TextColored(btn_col, cap_txt);
-
+    imgui.TextColored({ 0.29, 0.87, 0.50, 1.0 }, string.format('%s: +%s %s', res.song.name, tostring(res.total_pot), res.song.unit));
+    imgui.SameLine();
+    imgui.TextColored({ 0.98, 0.80, 0.08, 1.0 }, res.is_capped and '[SKILL CAPPED]' or '[UNCAPPED]');
+    imgui.Text('Buff Duration: ' .. res.dur_text);
+    imgui.Text(string.format('Combined Skill Used: %d (Cap: %d)', res.total_skill, res.skill_cap_req));
+    imgui.Text(string.format('Base Skill Potency (Pre-Inst): +%s / +%s', tostring(res.skill_pot), tostring(res.song.cap)));
+    imgui.Text(string.format('Instrument + Merit Added: +%s', tostring(round1(res.inst_added + res.merit_added))));
     imgui.Separator();
-
-    draw_kv_row('Buff Duration', res.dur_text);
-    draw_kv_row('Combined Skill', string.format('%d / %d cap', res.total_skill, res.skill_cap_req));
-    draw_kv_row('Base Skill Potency', string.format('+%s / +%s', tostring(res.skill_pot), tostring(res.song.cap)));
-    draw_kv_row('Inst + Merit Bonus', '+' .. tostring(round1(res.inst_added + res.merit_added)), { 0.40, 0.82, 0.55, 1.00 });
 end
 
-local function draw_tab_dual(avail_w)
-    local half_w = (avail_w - 8) / 2;
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'SONG 1');
-    imgui.PushItemWidth(half_w);
-    ui.d1_song_idx = draw_song_combo('##d1s', ui.d1_song_idx);
+local function draw_tab_dual()
+    imgui.Text('Song 1:');
+    imgui.PushItemWidth(200);
+    ui.d1_song_idx = draw_song_combo('Song 1##d1', ui.d1_song_idx);
     imgui.SameLine();
-    ui.d1_inst_idx = draw_inst_combo('##d1i', ui.d1_inst_idx);
-    imgui.InputInt('Inst +X##d1b', ui.d1_bonus, 1, 1);
+    ui.d1_inst_idx = draw_inst_combo('Inst 1##d1', ui.d1_inst_idx);
+    imgui.PopItemWidth();
+    imgui.PushItemWidth(100);
+    imgui.InputInt('Bonus (+X)##d1', ui.d1_bonus);
     imgui.SameLine();
-    imgui.InputInt('Merit##d1m', ui.d1_merit, 1, 1);
+    imgui.InputInt('G1 Merit##d1', ui.d1_merit);
     imgui.PopItemWidth();
 
     ui.d1_bonus[1] = math.max(0, math.min(4, ui.d1_bonus[1]));
     ui.d1_merit[1] = math.max(0, math.min(5, ui.d1_merit[1]));
 
-    imgui.Spacing();
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'SONG 2');
-    imgui.PushItemWidth(half_w);
-    ui.d2_song_idx = draw_song_combo('##d2s', ui.d2_song_idx);
+    imgui.Separator();
+    imgui.Text('Song 2:');
+    imgui.PushItemWidth(200);
+    ui.d2_song_idx = draw_song_combo('Song 2##d2', ui.d2_song_idx);
     imgui.SameLine();
-    ui.d2_inst_idx = draw_inst_combo('##d2i', ui.d2_inst_idx);
-    imgui.InputInt('Inst +X##d2b', ui.d2_bonus, 1, 1);
+    ui.d2_inst_idx = draw_inst_combo('Inst 2##d2', ui.d2_inst_idx);
+    imgui.PopItemWidth();
+    imgui.PushItemWidth(100);
+    imgui.InputInt('Bonus (+X)##d2', ui.d2_bonus);
     imgui.SameLine();
-    imgui.InputInt('Merit##d2m', ui.d2_merit, 1, 1);
+    imgui.InputInt('G1 Merit##d2', ui.d2_merit);
     imgui.PopItemWidth();
 
     ui.d2_bonus[1] = math.max(0, math.min(4, ui.d2_bonus[1]));
@@ -350,24 +267,23 @@ local function draw_tab_dual(avail_w)
 
     imgui.Spacing();
     imgui.Separator();
-    draw_kv_row(r1.song.name, string.format('+%s %s (%s)', tostring(r1.total_pot), r1.song.unit, r1.dur_text));
-    draw_kv_row(r2.song.name, string.format('+%s %s (%s)', tostring(r2.total_pot), r2.song.unit, r2.dur_text));
-    imgui.Separator();
+    imgui.TextColored({ 0.29, 0.87, 0.50, 1.0 }, 'Combined Active Party Buffs');
+    imgui.Text(string.format('Song 1 (%s): +%s %s (%s)', r1.song.name, tostring(r1.total_pot), r1.song.unit, r1.dur_text));
+    imgui.Text(string.format('Song 2 (%s): +%s %s (%s)', r2.song.name, tostring(r2.total_pot), r2.song.unit, r2.dur_text));
 
     if r1.song.unit == r2.song.unit then
-        draw_kv_row('Combined ' .. r1.song.unit, '+' .. tostring(round1(r1.total_pot + r2.total_pot)), { 0.40, 0.82, 0.55, 1.00 });
+        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('Combined %s: +%s %s', r1.song.unit, tostring(round1(r1.total_pot + r2.total_pot)), r1.song.unit));
     else
-        draw_kv_row('Total ' .. r1.song.unit, '+' .. tostring(r1.total_pot), { 0.40, 0.82, 0.55, 1.00 });
-        draw_kv_row('Total ' .. r2.song.unit, '+' .. tostring(r2.total_pot), { 0.40, 0.82, 0.55, 1.00 });
+        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('Combined %s: +%s %s', r1.song.unit, tostring(r1.total_pot), r1.song.unit));
+        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('Combined %s: +%s %s', r2.song.unit, tostring(r2.total_pot), r2.song.unit));
     end
+    imgui.Separator();
 end
 
-local function draw_tab_debuff(avail_w)
-    local btn_col = get_accent_colors();
-    local half_w = (avail_w - 8) / 2;
-    imgui.PushItemWidth(half_w);
+local function draw_tab_debuff()
+    imgui.PushItemWidth(240);
     local d_song = DEBUFF_SONGS[ui.debuff_idx];
-    if imgui.BeginCombo('##debsong', d_song.name) then
+    if imgui.BeginCombo('Debuff Song', d_song.name) then
         for i, ds in ipairs(DEBUFF_SONGS) do
             local sel = (i == ui.debuff_idx);
             if imgui.Selectable(ds.name, sel) then ui.debuff_idx = i; end
@@ -375,16 +291,17 @@ local function draw_tab_debuff(avail_w)
         end
         imgui.EndCombo();
     end
-    imgui.SameLine();
-    ui.debuff_inst = draw_inst_combo('##debinst', ui.debuff_inst);
+    ui.debuff_inst = draw_inst_combo('Instrument##deb', ui.debuff_inst);
+    imgui.PopItemWidth();
 
-    imgui.InputInt('Inst +X##debb', ui.debuff_bonus, 1, 1);
+    imgui.PushItemWidth(110);
+    imgui.InputInt('Song Bonus (+X)##deb', ui.debuff_bonus);
     imgui.SameLine();
-    imgui.InputInt('MAcc Gear##debm', ui.macc_gear, 1, 5);
+    imgui.InputInt('MAcc Gear##deb', ui.macc_gear);
 
-    imgui.InputInt('Mob Lv##debl', ui.mob_lvl, 1, 5);
+    imgui.InputInt('Mob Level##deb', ui.mob_lvl);
     imgui.SameLine();
-    imgui.InputInt('Mob CHR##debc', ui.mob_chr, 1, 5);
+    imgui.InputInt('Mob CHR (Est.)##deb', ui.mob_chr);
     imgui.PopItemWidth();
 
     ui.debuff_bonus[1] = math.max(0, math.min(4, ui.debuff_bonus[1]));
@@ -398,21 +315,39 @@ local function draw_tab_debuff(avail_w)
     local chr_macc   = (d_chr > 0) and math.floor(d_chr * 0.5) or d_chr;
     local eff_macc   = comb_skill + ui.macc_gear[1] + chr_macc + (bonus * 5) + (ui.troubadour[1] and 25 or 0);
 
+    -- Scale target Magic Evasion based on Mob Level (1-99)
     local lvl = ui.mob_lvl[1];
-    local mob_meva = (lvl <= 50 and math.floor(lvl * 4.2 + 0.5)) or (lvl <= 75 and math.floor(210 + (lvl - 50) * 13.6 + 0.5)) or (550 + (lvl - 75) * 10);
+    local mob_meva = 0;
+    if lvl <= 50 then
+        mob_meva = math.floor(lvl * 4.2 + 0.5);
+    elseif lvl <= 75 then
+        mob_meva = math.floor(210 + (lvl - 50) * 13.6 + 0.5);
+    else
+        mob_meva = 550 + (lvl - 75) * 10;
+    end
+
     local d_macc   = eff_macc - mob_meva;
     local raw_rate = (d_macc >= 0) and (95 + d_macc * 0.25) or (90 + d_macc * 0.5);
     local hit_rate = math.min(95, math.max(5, math.floor(raw_rate + 0.5)));
 
     local effect_str = '';
     local base_dur = d_song.dur;
-    if d_song.id == 'elegy2' then effect_str = string.format('Slow -%d%%', 50 + bonus * 5);
-    elseif d_song.id == 'elegy1' then effect_str = string.format('Slow -%d%%', 25 + bonus * 5);
-    elseif d_song.id == 'lullaby2' then effect_str = 'AoE Sleep'; base_dur = 30 + bonus * 3;
-    elseif d_song.id == 'lullaby1' then effect_str = 'Single Sleep'; base_dur = 30 + bonus * 3;
-    elseif d_song.id == 'requiem6' then effect_str = string.format('DoT %d HP/tick', 12 + bonus * 2);
-    elseif d_song.id == 'finale' then effect_str = 'Dispel 1 Buff';
-    elseif d_song.id == 'threnody' then effect_str = string.format('-%d Elem Res', 50 + bonus * 10);
+    if d_song.id == 'elegy2' then
+        effect_str = string.format('Slow -%d%%', 50 + bonus * 5);
+    elseif d_song.id == 'elegy1' then
+        effect_str = string.format('Slow -%d%%', 25 + bonus * 5);
+    elseif d_song.id == 'lullaby2' then
+        effect_str = 'AoE Sleep';
+        base_dur = 30 + bonus * 3;
+    elseif d_song.id == 'lullaby1' then
+        effect_str = 'Single Target Sleep';
+        base_dur = 30 + bonus * 3;
+    elseif d_song.id == 'requiem6' then
+        effect_str = string.format('DoT %d HP/tick', 12 + bonus * 2);
+    elseif d_song.id == 'finale' then
+        effect_str = 'Removes 1 Beneficial Effect';
+    elseif d_song.id == 'threnody' then
+        effect_str = string.format('-%d Elemental Res', 50 + bonus * 10);
     end
 
     local final_dur = 0;
@@ -422,40 +357,41 @@ local function draw_tab_debuff(avail_w)
         final_dur = math.floor(base_dur * mult + 0.5);
     end
 
-        imgui.Spacing();
+    imgui.Spacing();
     imgui.Separator();
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'ESTIMATED LAND RATE');
-    imgui.TextColored({ 0.29, 0.87, 0.50, 1.00 }, string.format('~%d%%', hit_rate));
-
-    local ew = imgui.CalcTextSize(effect_str);
-    imgui.SameLine(imgui.GetCursorPosX() + imgui.GetContentRegionAvail() - ew);
-    imgui.TextColored(btn_col, effect_str);
-
+    imgui.TextColored({ 0.29, 0.87, 0.50, 1.0 }, string.format('%s: %s', d_song.name, effect_str));
+    imgui.Text('Unresisted Duration: ' .. format_duration(final_dur));
+    imgui.Text(string.format('Total CHR vs Mob CHR: %d vs %d (%+d dCHR)', total_chr, ui.mob_chr[1], d_chr));
+    imgui.Text(string.format('Effective MAcc vs Est. Mob MEVA: %d vs %d (%+d)', eff_macc, mob_meva, d_macc));
+    imgui.Text(string.format('Est. Land Rate (vs Lv.%d): ~%d%%', lvl, hit_rate));
     imgui.Separator();
-
-    draw_kv_row('Unresisted Duration', format_duration(final_dur));
-    draw_kv_row('dCHR (You vs Mob)', string.format('%d vs %d (%+d)', total_chr, ui.mob_chr[1], d_chr));
-    draw_kv_row('Effective MAcc vs MEVA', string.format('%d vs %d (%+d)', eff_macc, mob_meva, d_macc), { 0.40, 0.82, 0.55, 1.00 });
 end
 
 
 local function draw_tab_ref()
-    imgui.Columns(4, 'ref_cols', false);
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'Song'); imgui.NextColumn();
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'Cap Pot'); imgui.NextColumn();
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'Skill Cap'); imgui.NextColumn();
-    imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, '+1 Inst'); imgui.NextColumn();
+    imgui.TextWrapped('Combined Skill = Singing + Instrument. At Lv.75 naked caps (276 + 276 = 552), most high-tier songs are near or at their pre-instrument potency cap.');
+    imgui.Spacing();
+    imgui.Separator();
+    imgui.Columns(5, 'ref_cols', true);
+    imgui.Text('Song Name'); imgui.NextColumn();
+    imgui.Text('Base'); imgui.NextColumn();
+    imgui.Text('Max Pre-Inst'); imgui.NextColumn();
+    imgui.Text('Skill Cap'); imgui.NextColumn();
+    imgui.Text('+1 Inst'); imgui.NextColumn();
     imgui.Separator();
 
     for _, s in ipairs(ENHANCING_SONGS) do
         local cap_req = (s.div > 0) and tostring(math.ceil(s.sreq + (s.cap - s.base) * s.div)) or (s.sreq > 0 and tostring(s.sreq) or 'Base');
         imgui.Text(s.name); imgui.NextColumn();
+        imgui.Text('+' .. tostring(s.base)); imgui.NextColumn();
         imgui.Text('+' .. tostring(s.cap)); imgui.NextColumn();
         imgui.Text(cap_req); imgui.NextColumn();
-        imgui.TextColored({ 0.40, 0.82, 0.55, 1.00 }, '+' .. tostring(s.mult)); imgui.NextColumn();
+        imgui.Text('+' .. tostring(s.mult)); imgui.NextColumn();
     end
     imgui.Columns(1);
+    imgui.Separator();
 end
+
 
 ashita.events.register('command', 'brdcalc_command_cb', function(e)
     local args = e.command:args();
@@ -463,10 +399,6 @@ ashita.events.register('command', 'brdcalc_command_cb', function(e)
         return;
     end
     e.blocked = true;
-    if #args >= 2 and args[2]:lower() == 'theme' then
-        ui.theme = (ui.theme == 1) and 2 or 1;
-        return;
-    end
     ui.is_open[1] = not ui.is_open[1];
 end);
 
@@ -475,106 +407,68 @@ ashita.events.register('d3d_present', 'brdcalc_present_cb', function()
         return;
     end
 
-    push_theme();
-    imgui.SetNextWindowSize({ 460, 620 }, ImGuiCond_FirstUseEver);
-    if imgui.Begin('PhoenixBardCalc', ui.is_open, ImGuiWindowFlags_NoCollapse) then
-        local avail_w = imgui.GetContentRegionAvail();
-        local btn_col, hov_col, txt_col = get_accent_colors();
-
-        -- Top Header Bar + Theme Switcher
+    imgui.SetNextWindowSize({ 620, 640 }, ImGuiCond_FirstUseEver);
+    if imgui.Begin('Phoenix Era Bard Calculator (Pre-WotG 75 Cap)', ui.is_open) then
         local comb_wind = ui.sing_skill[1] + ui.wind_skill[1];
         local comb_str  = ui.sing_skill[1] + ui.string_skill[1];
-        imgui.TextColored(btn_col, string.format('Wind: %d  |  String: %d', comb_wind, comb_str));
 
-        local theme_label = (ui.theme == 1) and 'Theme: Phoenix' or 'Theme: Classic';
-        local tw = imgui.CalcTextSize(theme_label) + 16;
-        imgui.SameLine(imgui.GetCursorPosX() + imgui.GetContentRegionAvail() - tw);
-        if imgui.Button(theme_label, { tw, 22 }) then
-            ui.theme = (ui.theme == 1) and 2 or 1;
-        end
+        imgui.TextColored({ 0.22, 0.74, 0.97, 1.0 }, string.format('Singing + Wind: %d   |   Singing + String: %d', comb_wind, comb_str));
         imgui.Separator();
 
-        -- Main Mode Tabs
-        local tabs = { 'Single Buff', '2-Song Buffs', 'Debuffs', 'Skill Caps' };
-        local tab_w = (avail_w - (8 * (#tabs - 1))) / #tabs;
-        for i, tname in ipairs(tabs) do
-            if i > 1 then imgui.SameLine(); end
-            if ui.active_tab == i then
-                imgui.PushStyleColor(ImGuiCol_Button, btn_col);
-                imgui.PushStyleColor(ImGuiCol_ButtonHovered, hov_col);
-                imgui.PushStyleColor(ImGuiCol_Text, txt_col);
-                if imgui.Button(tname, { tab_w, 28 }) then ui.active_tab = i; end
-                imgui.PopStyleColor(3);
-            else
-                if imgui.Button(tname, { tab_w, 28 }) then ui.active_tab = i; end
-            end
-        end
-
-        -- Gear Presets Row
-        imgui.Spacing();
-        imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'GEAR PRESETS');
-        local p_w = (avail_w - (8 * (#GEAR_PRESETS - 1))) / #GEAR_PRESETS;
+        imgui.Text('Luashitacast Gear Presets:');
         for i, p in ipairs(GEAR_PRESETS) do
             if i > 1 then imgui.SameLine(); end
-            if imgui.Button(p.label, { p_w, 24 }) then
+            if imgui.Button(p.label) then
                 apply_preset(p);
             end
         end
+        imgui.Separator();
 
-        -- Active Abilities Pill Toggles
-        imgui.Spacing();
-        imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'ACTIVE ABILITIES');
-        local pill_w = (avail_w - 16) / 3;
-        draw_toggle_pill('Soul Voice (2x)', ui.soul_voice, pill_w);
+        imgui.Text('Bard Stats & Pre-WotG Abilities / Merits');
+        imgui.PushItemWidth(110);
+        imgui.InputInt('Singing Skill', ui.sing_skill);
         imgui.SameLine();
-        draw_toggle_pill('Troubadour (2x)', ui.troubadour, pill_w);
+        imgui.InputInt('Wind Skill', ui.wind_skill);
         imgui.SameLine();
-        draw_toggle_pill('Nightingale', ui.nightingale, pill_w);
+        imgui.InputInt('String Skill', ui.string_skill);
 
-        -- Collapsible Character Stats Section
-        imgui.Spacing();
-        if imgui.CollapsingHeader('Character Stats & Gear', ImGuiTreeNodeFlags_DefaultOpen) then
-            local col_w = (avail_w - 16) / 3;
-            imgui.PushItemWidth(col_w);
-            imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'Singing');
-            imgui.SameLine(12 + col_w + 8);
-            imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'Wind');
-            imgui.SameLine(12 + (col_w + 8) * 2);
-            imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'String');
+        imgui.InputInt('Base CHR', ui.base_chr);
+        imgui.SameLine();
+        imgui.InputInt('+CHR Gear', ui.plus_chr);
+        imgui.SameLine();
+        imgui.InputInt('Duration Gear %', ui.dur_gear);
+        imgui.PopItemWidth();
 
-            imgui.InputInt('##sing', ui.sing_skill, 0, 0);
-            imgui.SameLine();
-            imgui.InputInt('##wind', ui.wind_skill, 0, 0);
-            imgui.SameLine();
-            imgui.InputInt('##str', ui.string_skill, 0, 0);
+        imgui.Checkbox('Soul Voice (2x Potency)', ui.soul_voice);
+        imgui.SameLine();
+        imgui.Checkbox('Troubadour (2x Duration)', ui.troubadour);
+        imgui.SameLine();
+        imgui.Checkbox('Nightingale (1/2 Cast/Recast)', ui.nightingale);
+        imgui.Separator();
 
-            imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'Base CHR');
-            imgui.SameLine(12 + col_w + 8);
-            imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, '+CHR Gear');
-            imgui.SameLine(12 + (col_w + 8) * 2);
-            imgui.TextColored({ 0.62, 0.60, 0.62, 1.00 }, 'Duration %');
-
-            imgui.InputInt('##bchr', ui.base_chr, 0, 0);
-            imgui.SameLine();
-            imgui.InputInt('##pchr', ui.plus_chr, 0, 0);
-            imgui.SameLine();
-            imgui.InputInt('##durg', ui.dur_gear, 0, 0);
-            imgui.PopItemWidth();
+        local tabs = { 'Single Buff Song', '2-Song Active Buffs', 'Debuff Songs', 'Skill Cap Reference' };
+        for i, tname in ipairs(tabs) do
+            if i > 1 then imgui.SameLine(); end
+            if ui.active_tab == i then
+                imgui.PushStyleColor(ImGuiCol_Button, { 0.22, 0.74, 0.97, 1.0 });
+                imgui.PushStyleColor(ImGuiCol_Text, { 0.05, 0.08, 0.12, 1.0 });
+                if imgui.Button(tname) then ui.active_tab = i; end
+                imgui.PopStyleColor(2);
+            else
+                if imgui.Button(tname) then ui.active_tab = i; end
+            end
         end
-
-        imgui.Spacing();
         imgui.Separator();
 
         if ui.active_tab == 1 then
-            draw_tab_single(avail_w);
+            draw_tab_single();
         elseif ui.active_tab == 2 then
-            draw_tab_dual(avail_w);
+            draw_tab_dual();
         elseif ui.active_tab == 3 then
-            draw_tab_debuff(avail_w);
+            draw_tab_debuff();
         elseif ui.active_tab == 4 then
             draw_tab_ref();
         end
     end
     imgui.End();
-    pop_theme();
 end);
