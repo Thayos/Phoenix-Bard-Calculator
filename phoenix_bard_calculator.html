@@ -12,7 +12,6 @@
       --text: #e2e8f0;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-hover: #0284c7;
       --success: #4ade80;
       --warning: #facc15;
     }
@@ -95,7 +94,7 @@
       <label><input type="checkbox" id="troubadour" onchange="recalcAll()"> Troubadour (2x Duration, G2)</label>
       <label><input type="checkbox" id="nightingale" onchange="recalcAll()"> Nightingale (1/2 Cast/Recast, G2)</label>
     </div>
-    <div class="note"><strong>Pre-WotG Group 2 Merits:</strong> Only <em>Nightingale</em> and <em>Troubadour</em> existed prior to Wings of the Goddess.</div>
+    <div class="note"><strong>Duration Formula:</strong> Each +1 instrument song bonus adds <strong>+10%</strong> base song duration (stacking additively with Duration % gear, then doubled by Troubadour).</div>
   </div>
 
   <div class="tabs">
@@ -199,10 +198,10 @@
         <input type="number" id="maccGear" value="10" oninput="renderDebuff()">
       </label>
       <label>Target Mob Level (75-85)
-        <input type="number" id="mobLvl" value="80" min="1" max="99" oninput="renderDebuff()">
+        <input type="number" id="mobLvl" value="80" min="1" max="100" oninput="renderDebuff()">
       </label>
       <label>Target Mob CHR (Est.)
-        <input type="number" id="mobChr" value="75" oninput="renderDebuff()">
+        <input type="number" id="mobChr" value="75" min="1" max="200" oninput="renderDebuff()">
       </label>
     </div>
     <div id="debuffResult" class="result-box"></div>
@@ -210,7 +209,7 @@
 
   <div id="tab-ref" class="card hidden">
     <h2>75-Era Skill Threshold &amp; Cap Reference</h2>
-    <div class="note" style="margin-bottom:10px;">Combined Skill = Singing Skill + Instrument Skill. At Level 75 naked caps (276 + 276 = 552), most high-tier songs are already near or at their pre-instrument potency cap.</div>
+    <div class="note" style="margin-bottom:12px;">Combined Skill = Singing Skill + Instrument Skill. Each +1 on an instrument also grants +10% song duration (+12s on a 2m buff).</div>
     <table>
       <thead>
         <tr>
@@ -218,7 +217,7 @@
           <th>Base</th>
           <th>Max Pre-Inst</th>
           <th>Skill Cap</th>
-          <th>+1 Inst</th>
+          <th>+1 Inst Potency</th>
         </tr>
       </thead>
       <tbody id="refTableBody"></tbody>
@@ -320,6 +319,15 @@ function switchTab(tabName, btn) {
   });
 }
 
+function formatDuration(baseSec, instBonusPct, gearDurPct, isTroubadour) {
+  let mult = 1 + (instBonusPct + gearDurPct) / 100;
+  if (isTroubadour) mult *= 2;
+  const finalSec = Math.floor(baseSec * mult);
+  const mins = Math.floor(finalSec / 60);
+  const secs = finalSec % 60;
+  return `${mins}m ${secs}s (${finalSec}s)`;
+}
+
 function calcSongPotency(songId, instType, instBonus, meritLv) {
   const song = ENHANCING_SONGS.find(s => s.id === songId) || ENHANCING_SONGS[0];
   const sing = Number(document.getElementById('singSkill').value) || 0;
@@ -329,7 +337,7 @@ function calcSongPotency(songId, instType, instBonus, meritLv) {
   const troub = document.getElementById('troubadour').checked;
   const durGear = Number(document.getElementById('durGear').value) || 0;
 
-  let instSkill = instType === 'wind' ? wind : (instType === 'string' ? str : 0);
+  const instSkill = instType === 'wind' ? wind : (instType === 'string' ? str : 0);
   const totalSkill = sing + instSkill;
 
   let skillPot = song.base;
@@ -350,14 +358,13 @@ function calcSongPotency(songId, instType, instBonus, meritLv) {
   if (sv) totalPot *= 2;
   totalPot = Math.round(totalPot * 10) / 10;
 
-  let durMult = 1 + (durGear / 100);
-  if (troub) durMult *= 2;
-  const finalSec = Math.floor(120 * durMult);
-  const durText = `${Math.floor(finalSec / 60)}m ${finalSec % 60}s (${finalSec}s)`;
+  // Each +1 song bonus from instrument adds +10% base duration
+  const instDurPct = effectiveBonus * 10;
+  const durText = formatDuration(120, instDurPct, durGear, troub);
 
   const skillCapReq = song.div > 0 ? Math.ceil(song.sreq + (song.cap - song.base) * song.div) : song.sreq;
 
-  return { song, totalPot, isCapped, totalSkill, skillCapReq, skillPot, instAdded, meritAdded, durText };
+  return { song, totalPot, isCapped, totalSkill, skillCapReq, skillPot, instAdded, meritAdded, durText, instDurPct };
 }
 
 function renderSingle() {
@@ -367,15 +374,16 @@ function renderSingle() {
     Number(document.getElementById('s1Bonus').value) || 0,
     Number(document.getElementById('s1Merit').value) || 0
   );
+  const added = Math.round((res.instAdded + res.meritAdded) * 10) / 10;
   document.getElementById('s1Result').innerHTML = `
     <div class="res-header">
       <span>${res.song.name}: +${res.totalPot} ${res.song.unit}</span>
       <span class="tag">${res.isCapped ? 'SKILL CAPPED' : 'UNCAPPED'}</span>
     </div>
-    <div class="res-row"><span>Buff Duration:</span><span>${res.durText}</span></div>
+    <div class="res-row"><span>Buff Duration (+${res.instDurPct}% Inst):</span><span>${res.durText}</span></div>
     <div class="res-row"><span>Combined Skill Used:</span><span>${res.totalSkill} (Cap: ${res.skillCapReq})</span></div>
     <div class="res-row"><span>Base Skill Potency (Pre-Inst):</span><span>+${res.skillPot} / +${res.song.cap}</span></div>
-    <div class="res-row"><span>Instrument + Merit Added:</span><span>+${Math.round((res.instAdded + res.meritAdded) * 10) / 10}</span></div>
+    <div class="res-row"><span>Instrument + Merit Added:</span><span>+${added}</span></div>
   `;
 }
 
@@ -420,6 +428,7 @@ function renderDebuff() {
   const maccGear = Number(document.getElementById('maccGear').value) || 0;
   const mobLvl = Number(document.getElementById('mobLvl').value) || 80;
   const mobChr = Number(document.getElementById('mobChr').value) || 75;
+  const durGear = Number(document.getElementById('durGear').value) || 0;
 
   const sing = Number(document.getElementById('singSkill').value) || 0;
   const wind = Number(document.getElementById('windSkill').value) || 0;
@@ -427,32 +436,35 @@ function renderDebuff() {
   const totalChr = (Number(document.getElementById('baseChr').value) || 0) + (Number(document.getElementById('plusChr').value) || 0);
   const troub = document.getElementById('troubadour').checked;
 
+  const effectiveBonus = inst === 'none' ? 0 : bonus;
   const instSkill = inst === 'wind' ? wind : (inst === 'string' ? str : 0);
   const combinedSkill = sing + instSkill;
 
-  const debuffData = {
-    elegy2: { name: 'Carnage Elegy', effect: `Slow -${50 + (inst !== 'none' ? bonus * 5 : 0)}%`, dur: 180 },
-    elegy1: { name: 'Battlefield Elegy', effect: `Slow -${25 + (inst !== 'none' ? bonus * 5 : 0)}%`, dur: 120 },
-    lullaby2: { name: 'Horde Lullaby', effect: 'AoE Sleep', dur: 30 + (inst !== 'none' ? bonus * 3 : 0) },
-    lullaby1: { name: 'Foe Lullaby', effect: 'Single Target Sleep', dur: 30 + (inst !== 'none' ? bonus * 3 : 0) },
-    requiem6: { name: 'Foe Requiem VI', effect: `DoT ${12 + (inst !== 'none' ? bonus * 2 : 0)} HP/tick`, dur: 112 },
-    finale: { name: 'Magic Finale', effect: 'Removes 1 Beneficial Effect', dur: 0 },
-    threnody: { name: 'Elemental Threnody', effect: `-${50 + (inst !== 'none' ? bonus * 10 : 0)} Elemental Res`, dur: 60 }
-  }[type];
+  const debuffMap = {
+    elegy2:   { name: 'Carnage Elegy',      effect: `Slow -${50 + effectiveBonus * 5}%`, baseDur: 180 },
+    elegy1:   { name: 'Battlefield Elegy',  effect: `Slow -${25 + effectiveBonus * 5}%`, baseDur: 120 },
+    lullaby2: { name: 'Horde Lullaby',      effect: 'AoE Sleep', baseDur: 30 },
+    lullaby1: { name: 'Foe Lullaby',        effect: 'Single Target Sleep', baseDur: 30 },
+    requiem6: { name: 'Foe Requiem VI',     effect: `DoT ${12 + effectiveBonus * 2} HP/tick`, baseDur: 112 },
+    finale:   { name: 'Magic Finale',       effect: 'Removes 1 Beneficial Effect', baseDur: 0 },
+    threnody: { name: 'Elemental Threnody', effect: `-${50 + effectiveBonus * 10} Elemental Res`, baseDur: 60 }
+  };
 
+  const debuffData = debuffMap[type] || debuffMap.elegy2;
   const dChr = totalChr - mobChr;
   const chrMacc = dChr > 0 ? Math.floor(dChr * 0.5) : dChr;
-  const effMacc = combinedSkill + maccGear + chrMacc + (inst !== 'none' ? bonus * 5 : 0) + (troub ? 25 : 0);
+  const effMacc = combinedSkill + maccGear + chrMacc + (effectiveBonus * 5) + (troub ? 25 : 0);
   const lvlPenalty = Math.max(0, (mobLvl - 75) * 8);
   const estHitRate = Math.min(95, Math.max(5, Math.round(95 + (effMacc - 560 - lvlPenalty) * 0.5)));
 
-  const finalDur = debuffData.dur > 0 ? (troub ? debuffData.dur * 2 : debuffData.dur) : 0;
-  const durStr = finalDur > 0 ? `${Math.floor(finalDur / 60)}m ${finalDur % 60}s (${finalDur}s)` : 'Instant';
+  const instDurPct = effectiveBonus * 10;
+  const durStr = debuffData.baseDur > 0 ? formatDuration(debuffData.baseDur, instDurPct, durGear, troub) : 'Instant';
+  const dChrSign = dChr >= 0 ? '+' : '';
 
   document.getElementById('debuffResult').innerHTML = `
     <div class="res-header"><span>${debuffData.name}: ${debuffData.effect}</span></div>
-    <div class="res-row"><span>Unresisted Duration:</span><span>${durStr}</span></div>
-    <div class="res-row"><span>Total CHR vs Mob CHR (dCHR):</span><span>${totalChr} vs ${mobChr} (${dChr >= 0 ? '+' : ''}${dChr} dCHR)</span></div>
+    <div class="res-row"><span>Unresisted Duration (+${instDurPct}% Inst):</span><span>${durStr}</span></div>
+    <div class="res-row"><span>Total CHR vs Mob CHR (dCHR):</span><span>${totalChr} vs ${mobChr} (${dChrSign}${dChr} dCHR)</span></div>
     <div class="res-row"><span>Effective Magic Accuracy:</span><span>${effMacc} MAcc</span></div>
     <div class="res-row"><span>Est. Land Rate (vs Lv.${mobLvl}):</span><span>~${estHitRate}%</span></div>
   `;
@@ -475,3 +487,4 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 </body>
 </html>
+
